@@ -58,6 +58,8 @@ type OrgDetail = {
     workspaces_limit: number;
     plan_tier: string;
     plan_name: string;
+    x_api_used_micro: number;
+    x_api_budget_micro: number;
   };
   created_at: string | null;
   trial_ends_at: string | null;
@@ -109,6 +111,38 @@ function UsageBar({ used, limit, label }: { used: number; limit: number; label: 
           style={{ width: `${pct}%` }}
         />
       </div>
+    </div>
+  );
+}
+
+function XApiUsageRow({ usedMicro, budgetMicro }: { usedMicro: number; budgetMicro: number }) {
+  const used = usedMicro / 1_000_000;
+  const budget = budgetMicro / 1_000_000;
+  const pct = budget > 0 ? Math.min(100, Math.round((used / budget) * 100)) : 0;
+  const over = budget > 0 && used >= budget;
+  const fmt = (v: number) => `$${v.toFixed(2)}`;
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[13px]">
+        <span className="font-medium text-gray-500">X API cost</span>
+        <span className={`tnum font-semibold ${over ? "text-rose-600" : "text-gray-900"}`}>
+          {fmt(used)}{" "}
+          <span className="font-normal text-gray-400">
+            / {budget > 0 ? fmt(budget) : "no budget"}
+          </span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+        <div
+          className={`h-full rounded-full transition-all ${over ? "bg-rose-500" : pct > 85 ? "bg-amber-500" : "bg-gray-800"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {over && (
+        <p className="mt-1.5 text-xs text-rose-600">
+          Cap reached — this org&apos;s X is stopped until the period resets or it buys another unit.
+        </p>
+      )}
     </div>
   );
 }
@@ -681,6 +715,12 @@ export default function AdminOrgDetailPage() {
               limit={org.usage.profiles_limit}
               label="Connected profiles"
             />
+            {(org.usage.x_api_budget_micro > 0 || org.usage.x_api_used_micro > 0) && (
+              <XApiUsageRow
+                usedMicro={org.usage.x_api_used_micro}
+                budgetMicro={org.usage.x_api_budget_micro}
+              />
+            )}
           </div>
           <p className="mt-5 border-t border-gray-100 pt-4 text-xs text-gray-400">
             Effective limits include plan values plus any overrides.
